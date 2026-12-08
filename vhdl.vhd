@@ -1,10 +1,26 @@
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 
-entity fulladder_tb is
-end fulladder_tb;
+entity adder_4bit is
+    port (
+        summand_a : in  std_logic_vector(3 downto 0);
+        summand_b : in  std_logic_vector(3 downto 0);
+        sum       : out std_logic_vector(3 downto 0);
+        carry     : out std_logic
+    );
+end adder_4bit;
 
-architecture sim of fulladder_tb is
+architecture structural of adder_4bit is
+    -- Einbinden der Untermodule aus Aufgabe 3 und 5
+    component halfadder is
+        port (
+            a : in  std_logic;
+            b : in  std_logic;
+            s : out std_logic;
+            c : out std_logic
+        );
+    end component;
+
     component fulladder is
         port (
             a    : in  std_logic;
@@ -15,33 +31,30 @@ architecture sim of fulladder_tb is
         );
     end component;
 
-    signal a_tb    : std_logic := '0';
-    signal b_tb    : std_logic := '0';
-    signal cin_tb  : std_logic := '0';
-    signal s_tb    : std_logic;
-    signal cout_tb : std_logic;
+    -- Interne Carry-Leitungen zwischen den 4 Addierstufen
+    signal c_internal : std_logic_vector(3 downto 0);
 begin
-    UUT : fulladder
+    -- Bit 0: Halbaddierer (kein cin vorhanden)
+    HA_BIT0 : halfadder
         port map (
-            a    => a_tb,
-            b    => b_tb,
-            cin  => cin_tb,
-            s    => s_tb,
-            cout => cout_tb
+            a => summand_a(0),
+            b => summand_b(0),
+            s => sum(0),
+            c => c_internal(0)
         );
 
-    stim_proc : process
-    begin
-        -- a, b, cin -> s, cout
-        a_tb <= '0'; b_tb <= '0'; cin_tb <= '0'; wait for 10 ns; -- s=0, cout=0
-        a_tb <= '1'; b_tb <= '0'; cin_tb <= '0'; wait for 10 ns; -- s=1, cout=0
-        a_tb <= '0'; b_tb <= '1'; cin_tb <= '0'; wait for 10 ns; -- s=1, cout=0
-        a_tb <= '1'; b_tb <= '1'; cin_tb <= '0'; wait for 10 ns; -- s=0, cout=1
-        a_tb <= '0'; b_tb <= '0'; cin_tb <= '1'; wait for 10 ns; -- s=1, cout=0
-        a_tb <= '1'; b_tb <= '0'; cin_tb <= '1'; wait for 10 ns; -- s=0, cout=1
-        a_tb <= '0'; b_tb <= '1'; cin_tb <= '1'; wait for 10 ns; -- s=0, cout=1
-        a_tb <= '1'; b_tb <= '1'; cin_tb <= '1'; wait for 10 ns; -- s=1, cout=1
+    -- Bits 1 bis 3: Kaskade aus Volladdierern per for...generate
+    FA_GEN : for i in 1 to 3 generate
+        FA_X : fulladder
+            port map (
+                a    => summand_a(i),
+                b    => summand_b(i),
+                cin  => c_internal(i - 1),
+                s    => sum(i),
+                cout => c_internal(i)
+            );
+    end generate;
 
-        wait;
-    end process;
-end sim;
+    -- Übertrag der höchsten Stufe auf den Gesamt-Carry-Ausgang legen
+    carry <= c_internal(3);
+end structural;
